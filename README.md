@@ -1,12 +1,10 @@
-# VehicleGateOffline (starter)
+# VehicleGateOffline
 
-Android offline prototype: CameraX preview + Korean ML Kit OCR + voice feedback + temporary in-session vehicle list.
+Offline Korean vehicle plate OCR Android prototype.
 
-## Build
-GitHub Actions workflow is included at `.github/workflows/android.yml`.
-Push to `main`/`master`, or run workflow manually. Download artifact `VehicleGateOffline-debug-apk`.
+- CameraX camera preview and Korean ML Kit OCR
+- Vehicle registrations persisted on-device using SharedPreferences
+- Recognition and registration log persisted on-device (latest 500 records)
+- Voice response for registered/unregistered plates
 
-## Limitations of this starter
-- Registration list is in memory only and resets when the app closes; persistent database, entry/exit logging, plate-region filtering, and admin settings are not yet implemented.
-- OCR reads camera frames and attempts to extract a Korean-style plate pattern; lighting, angle, distance, plate format, and motion can affect accuracy. Confirm results before acting on them.
-- Debug APK is unsigned for production distribution.
+Prototype: OCR accuracy and legal/privacy requirements should be tested before deployment.
