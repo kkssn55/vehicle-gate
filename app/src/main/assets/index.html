@@ -176,7 +176,12 @@ $("btnCheck").onclick=()=>check($("manual").value);
 $("manual").addEventListener("keydown",e=>{if(e.key==="Enter")check($("manual").value)});
 
 let stream=null;
+let picking=false;
+function stopCam(){try{if(stream)stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null}
+function pick(id){picking=true;stopCam();$(id).value="";$(id).click()}
+window.onPickCancel=()=>{picking=false;if($("img").style.display!=="block")$("btnCam").onclick()};
 $("btnCam").onclick=async()=>{
+  picking=false;stopCam();
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
     const v=$("video");v.srcObject=stream;await v.play();
@@ -184,11 +189,12 @@ $("btnCam").onclick=async()=>{
     setStatus("카메라 작동 중");
   }catch(e){setStatus("이 화면에서는 실시간 카메라가 차단되었습니다. '사진 촬영' 버튼을 사용하세요.")}
 };
-$("btnFile").onclick=()=>$("file").click();
-$("btnShot").onclick=()=>$("shot").click();
+$("btnFile").onclick=()=>pick("file");
+$("btnShot").onclick=()=>pick("shot");
 $("shot").onchange=e=>$("file").onchange(e);
 $("file").onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
+  picking=false;
+  const f=e.target.files[0];if(!f){window.onPickCancel();return}
   const img=$("img");img.src=URL.createObjectURL(f);
   img.style.display="block";$("video").style.display="none";$("ph").style.display="none";
   setStatus("이미지를 불러왔습니다. 번호 인식을 누르세요.");
@@ -237,7 +243,7 @@ $("btnClose").onclick=()=>openReg(false);
 $("backdrop").onclick=()=>openReg(false);
 render();
 window.addEventListener("load",()=>$("btnCam").onclick());
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!stream||!stream.active))$("btnCam").onclick()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!picking&&$("img").style.display!=="block"&&(!stream||!stream.active))$("btnCam").onclick()});
 </script>
 </body>
 </html>

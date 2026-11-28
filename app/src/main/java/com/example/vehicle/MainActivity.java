@@ -2,6 +2,13 @@ package com.example.vehicle;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.webkit.ValueCallback;
+import androidx.core.content.FileProvider;
+import java.io.File;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
@@ -29,6 +36,69 @@ public class MainActivity extends Activity {
     TextToSpeech tts;
     PermissionRequest pending;
     TextRecognizer rec;
+    static final int REQ_FILE = 2;
+    ValueCallback<Uri[]> fileCb;
+    Uri photoUri;
+
+    void js(String code) { runOnUiThread(() -> web.evaluateJavascript(code, null)); }
+
+    void finishPick(Uri[] r) {
+        if (fileCb != null) { fileCb.onReceiveValue(r); fileCb = null; }
+        if (r == null) js("window.onPickCancel&&window.onPickCancel()");
+    }
+
+    // <input type=file> 처리: capture 속성이 있으면 카메라 앱, 없으면 갤러리
+    boolean openChooser(ValueCallback<Uri[]> cb, WebChromeClient.FileChooserParams p) {
+        if (fileCb != null) fileCb.onReceiveValue(null);
+        fileCb = cb;
+        photoUri = null;
+        try {
+            Intent it;
+            if (p.isCaptureEnabled()) {
+                if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    finishPick(null);
+                    js("document.getElementById('status').textContent='카메라 권한을 허용한 뒤 다시 눌러주세요'");
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
+                    return true;
+                }
+                File dir = new File(getCacheDir(), "shots");
+                dir.mkdirs();
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) f.delete();
+                File out = new File(dir, "shot_" + System.currentTimeMillis() + ".jpg");
+                photoUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", out);
+                it = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                it.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
+                it.setClipData(ClipData.newRawUri("", photoUri));
+                it.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else {
+                it = new Intent(Intent.ACTION_GET_CONTENT);
+                it.addCategory(Intent.CATEGORY_OPENABLE);
+                it.setType("image/*");
+            }
+            startActivityForResult(it, REQ_FILE);
+        } catch (Exception e) {
+            photoUri = null;
+            finishPick(null);
+            js("document.getElementById('status').textContent='카메라/갤러리 앱을 열 수 없습니다'");
+        }
+        return true;
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_FILE) {
+            Uri[] r = null;
+            if (res == RESULT_OK) {
+                if (photoUri != null) r = new Uri[]{photoUri};
+                else if (data != null && data.getData() != null) r = new Uri[]{data.getData()};
+            }
+            photoUri = null;
+            finishPick(r);
+            return;
+        }
+        super.onActivityResult(req, res, data);
+    }
 
     void send(String t) {
         final String js = "window.onNativeOcr(" + org.json.JSONObject.quote(t == null ? "" : t) + ")";
@@ -72,6 +142,11 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                return openChooser(cb, p);
+            }
+
             @Override
             public void onPermissionRequest(final PermissionRequest r) {
                 runOnUiThread(() -> {
