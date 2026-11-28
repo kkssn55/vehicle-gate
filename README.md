@@ -1,10 +1,3 @@
-# VehicleGateOffline
+# VehicleRecognition (WebView version)
 
-Offline Korean vehicle plate OCR Android prototype.
-
-- CameraX camera preview and Korean ML Kit OCR
-- Vehicle registrations persisted on-device using SharedPreferences
-- Recognition and registration log persisted on-device (latest 500 records)
-- Voice response for registered/unregistered plates
-
-Prototype: OCR accuracy and legal/privacy requirements should be tested before deployment.
+WebView UI (`app/src/main/assets/index.html`) with native Korean ML Kit OCR and TTS bridged through `window.Android`.
