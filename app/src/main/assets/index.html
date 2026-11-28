@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>차량 인식 시스템</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1318;--panel:#1a2029;--line:#2b3542;--text:#e8edf3;--muted:#8a97a8;
+--y:#e6a800;--g:#4caf2a;--b:#2aa6e0;--r:#d93030;box-sizing:border-box;
+padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Malgun Gothic","Noto Sans KR",sans-serif}
+.app{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;padding:14px;min-height:100vh}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+h2{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600}
+.view{position:relative;background:#000;border-radius:10px;aspect-ratio:16/10;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.view video,.view img{width:100%;height:100%;object-fit:contain;display:none}
+.view .ph{color:var(--muted);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button,select,input{font:inherit;color:var(--text);background:#232c38;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+button{cursor:pointer}button.pri{background:#2563eb;border-color:#2563eb}
+input{flex:1;min-width:110px}
+.status{margin-top:2px;font-size:12px;color:var(--muted);min-height:16px}
+.plate{font-size:18px;font-weight:700;letter-spacing:2px;margin-top:4px}
+.ovals{display:flex;flex-direction:row;gap:12px;padding:10px 12px;margin-right:116px;grid-column:1/-1;grid-row:2}
+.oval{flex:1;border-radius:999px;padding:12px 6px;text-align:center;font-size:18px;font-weight:700;color:#fff;
+opacity:.35;transition:opacity .3s,transform .3s,box-shadow .3s;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.oval.y{background:var(--y);--c:#ffcc33}.oval.g{background:var(--g);--c:#7dff4d}
+.oval.b{background:var(--b);--c:#66d4ff}.oval.r{background:var(--r);--c:#ff5a5a}
+.oval.on{opacity:1;transform:scale(1.04);animation:glow 1.2s ease-in-out infinite}
+.oval.on.done{animation:none;box-shadow:none;transform:none}
+@keyframes glow{0%,100%{box-shadow:0 0 12px 2px var(--c),0 0 30px 6px var(--c)}
+50%{box-shadow:0 0 26px 8px var(--c),0 0 70px 18px var(--c)}}
+.list{max-height:190px;overflow:auto;margin-top:8px;font-size:13px}
+.item{display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+.item span.t{font-weight:700}.item button{padding:2px 8px;font-size:12px}
+.right{display:contents}
+.app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:10px;padding:10px;min-height:0;height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.app>.panel:first-child{display:flex;flex-direction:column;min-height:0;padding:8px}
+.app>.panel:first-child h2{display:none}
+.app>.panel:first-child button,.app>.panel:first-child input{padding:6px 10px;font-size:13px}
+.app>.panel:first-child .row{margin-top:6px}
+.view{aspect-ratio:auto;flex:1;min-height:0}
+#btnReg{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:20;background:#2563eb;border-color:#2563eb;padding:16px 16px;font-weight:700;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.regpanel{display:none;position:fixed;z-index:31;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.7)}
+.regpanel.open{display:block}
+#backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30}
+#backdrop.open{display:block}
+.rh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.rh h2{margin:0;font-size:16px;color:var(--text)}
+@media (max-width:640px) and (orientation:portrait){.app{grid-template-columns:1fr}.right .panel:last-child{grid-column:1;grid-row:auto}.ovals{grid-row:auto;flex-wrap:wrap;margin-right:0}.app{height:auto;padding-bottom:84px}.view{min-height:220px}.oval{flex:1 1 40%}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="panel">
+    <h2>차량 영상</h2>
+    <div class="view" id="view">
+      <video id="video" playsinline muted></video>
+      <img id="img" alt="차량 이미지">
+      <span class="ph" id="ph">카메라를 켜거나 이미지를 불러오세요</span>
+    </div>
+    <div class="row">
+      <button id="btnCam" class="pri">카메라 켜기</button>
+      <button id="btnScan">번호 인식(OCR)</button>
+      <button id="btnShot">사진 촬영</button>
+      <input type="file" id="shot" accept="image/*" capture="environment" hidden>
+      <button id="btnFile">이미지 불러오기</button>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+    <div class="plate" id="plate">-</div>
+    <div class="status" id="status">대기 중</div>
+    <div class="row">
+      <input id="manual" placeholder="번호 직접 조회 (예: 12가3456)">
+      <button id="btnCheck">조회</button>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="panel ovals">
+      <div class="oval y" data-k="unreg">미등록차량</div>
+      <div class="oval g" data-k="reg">등록차량</div>
+      <div class="oval b" data-k="exec">임원차량</div>
+      <div class="oval r" data-k="ban">출입불가차량</div>
+    </div>
+    <div class="panel regpanel" id="regpanel">
+      <div class="rh"><h2>차량 등록</h2><button id="btnClose">닫기</button></div>
+      <div class="row" style="margin-top:0">
+        <input id="inNum" placeholder="차량 번호">
+        <input id="inInfo" placeholder="차량 정보 (소유자, 차종 등)">
+        <select id="inType">
+          <option value="reg">등록차량</option>
+          <option value="exec">임원차량</option>
+          <option value="ban">출입불가차량</option>
+        </select>
+        <button id="btnAdd" class="pri">추가</button>
+      </div>
+      <div class="status" id="regMsg"></div>
+      <div class="list" id="list"></div>
+    </div>
+  </div>
+</div>
+
+<button id="btnReg">차량등록</button>
+<div id="backdrop"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const NAMES={reg:"등록차량",exec:"임원차량",ban:"출입불가차량",unreg:"미등록차량"};
+let cars=[];
+try{cars=JSON.parse(localStorage.getItem("cars")||"[]")}catch(e){}
+if(!cars.length)cars=[{num:"12가3456",info:"홍길동 / 소나타",type:"reg"},{num:"34나5678",info:"김대표 / 제네시스",type:"exec"},{num:"56다7890",info:"출입 제한 차량",type:"ban"}];
+const save=()=>{try{localStorage.setItem("cars",JSON.stringify(cars))}catch(e){}};
+const norm=s=>(s||"").replace(/[\s\-]/g,"");
+function setStatus(t){$("status").textContent=t}
+
+function render(){
+  $("list").innerHTML="";
+  cars.forEach((c,i)=>{
+    const d=document.createElement("div");d.className="item";
+    d.innerHTML='<span><span class="t"></span> · <span class="i"></span> · <span class="k"></span></span>';
+    d.querySelector(".t").textContent=c.num;d.querySelector(".i").textContent=c.info||"-";d.querySelector(".k").textContent=NAMES[c.type];
+    const b=document.createElement("button");b.textContent="삭제";b.onclick=()=>{cars.splice(i,1);save();render()};
+    d.appendChild(b);$("list").appendChild(d);
+  });
+}
+let glowT=null;
+function light(k){
+  clearTimeout(glowT);
+  document.querySelectorAll(".oval").forEach(o=>{o.classList.toggle("on",o.dataset.k===k);o.classList.remove("done")});
+  glowT=setTimeout(()=>document.querySelectorAll(".oval.on").forEach(o=>o.classList.add("done")),5000);
+}
+
+let ac=null;
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}}
+document.addEventListener("click",unlock);
+const TONE={unreg:600,reg:880,exec:1040,ban:440};
+const SPEAK={unreg:"미등록 차량",reg:"등록 차량",exec:"임원 차량",ban:"출입불가 차량"};
+function announce(k){
+  try{
+    unlock();
+    if(ac){for(let i=0;i<2;i++){
+      const t=ac.currentTime+i*0.4,o=ac.createOscillator(),g=ac.createGain();
+      o.type="square";o.frequency.value=TONE[k];
+      g.gain.setValueAtTime(0.2,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.3);
+      o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+0.3);
+    }}
+  }catch(e){}
+  try{
+    if(window.Android&&Android.speak){setTimeout(()=>Android.speak(SPEAK[k]),900)}else if(window.speechSynthesis){
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(SPEAK[k]);u.lang="ko-KR";u.rate=0.95;
+      setTimeout(()=>speechSynthesis.speak(u),900);
+    }
+  }catch(e){}
+}
+function check(num){
+  const n=norm(num);
+  if(!n){setStatus("차량 번호가 없습니다");return}
+  $("plate").textContent=num;
+  const f=cars.find(c=>norm(c.num)===n);
+  const k=f?f.type:"unreg";
+  light(k);announce(k);
+  setStatus(f?("조회 결과: "+NAMES[k]+" · "+(f.info||"정보 없음")):"조회 결과: 미등록차량");
+}
+
+$("btnAdd").onclick=()=>{
+  const num=$("inNum").value.trim();
+  if(!num){$("regMsg").textContent="차량 번호를 입력하세요";return}
+  const i=cars.findIndex(c=>norm(c.num)===norm(num));
+  const car={num,info:$("inInfo").value.trim(),type:$("inType").value};
+  if(i>=0)cars[i]=car;else cars.push(car);
+  save();render();$("inNum").value="";$("inInfo").value="";$("regMsg").textContent="차량이 저장되었습니다";
+};
+$("btnCheck").onclick=()=>check($("manual").value);
+$("manual").addEventListener("keydown",e=>{if(e.key==="Enter")check($("manual").value)});
+
+let stream=null;
+$("btnCam").onclick=async()=>{
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    const v=$("video");v.srcObject=stream;await v.play();
+    v.style.display="block";$("img").style.display="none";$("ph").style.display="none";
+    setStatus("카메라 작동 중");
+  }catch(e){setStatus("이 화면에서는 실시간 카메라가 차단되었습니다. '사진 촬영' 버튼을 사용하세요.")}
+};
+$("btnFile").onclick=()=>$("file").click();
+$("btnShot").onclick=()=>$("shot").click();
+$("shot").onchange=e=>$("file").onchange(e);
+$("file").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const img=$("img");img.src=URL.createObjectURL(f);
+  img.style.display="block";$("video").style.display="none";$("ph").style.display="none";
+  setStatus("이미지를 불러왔습니다. 번호 인식을 누르세요.");
+};
+
+function frame(){
+  const c=document.createElement("canvas");
+  const v=$("video"),im=$("img");
+  if(v.style.display==="block"&&v.videoWidth){c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0)}
+  else if(im.style.display==="block"&&im.naturalWidth){c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0)}
+  else return null;
+  return c;
+}
+$("btnScan").onclick=async()=>{
+  const c=frame();
+  if(!c){setStatus("먼저 카메라를 켜거나 이미지를 불러오세요");return}
+  if(window.Android&&Android.recognize){
+    setStatus("번호판 인식 중...");
+    const s=document.createElement("canvas"),k=Math.min(1,1280/Math.max(c.width,c.height));
+    s.width=Math.round(c.width*k);s.height=Math.round(c.height*k);
+    s.getContext("2d").drawImage(c,0,0,s.width,s.height);
+    Android.recognize(s.toDataURL("image/jpeg",0.9).split(",")[1]);
+    return;
+  }
+  if(!window.Tesseract){setStatus("OCR 엔진을 불러오지 못했습니다. 번호를 직접 조회해 주세요.");return}
+  setStatus("번호판 인식 중...");
+  try{
+    const r=await Tesseract.recognize(c,"kor+eng");
+    const t=norm(r.data.text);
+    const m=t.match(/\d{2,3}[가-힣]\d{4}/);
+    if(m){$("manual").value=m[0];check(m[0])}
+    else{setStatus("번호판을 찾지 못했습니다. 더 가까이서 다시 시도하거나 직접 입력하세요.")}
+  }catch(e){setStatus("OCR 실행 실패(네트워크 제한 가능). 번호를 직접 조회해 주세요.")}
+};
+window.onNativeOcr=t=>{
+  const m=norm(t).match(/\d{2,3}[가-힣]\d{4}/);
+  if(m){$("manual").value=m[0];check(m[0])}
+  else setStatus("번호판을 찾지 못했습니다. 더 가까이서 다시 시도하거나 직접 입력하세요.");
+};
+function openReg(o){
+  ["regpanel","backdrop"].forEach(id=>$(id).classList.toggle("open",o));
+  if(o){const p=$("plate").textContent;if(p&&p!=="-"&&!$("inNum").value)$("inNum").value=p;$("regMsg").textContent=""}
+}
+$("btnReg").onclick=()=>openReg(true);
+$("btnClose").onclick=()=>openReg(false);
+$("backdrop").onclick=()=>openReg(false);
+render();
+window.addEventListener("load",()=>$("btnCam").onclick());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!stream||!stream.active))$("btnCam").onclick()});
+</script>
+</body>
+</html>
