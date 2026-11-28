@@ -6,112 +6,117 @@
 <title>차량 인식 시스템</title>
 <style>
 :root{color-scheme:dark;--bg:#0f1318;--panel:#1a2029;--line:#2b3542;--text:#e8edf3;--muted:#8a97a8;
---y:#e6a800;--g:#4caf2a;--b:#2aa6e0;--r:#d93030;box-sizing:border-box;
-padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+--y:#e6a800;--g:#4caf2a;--b:#2aa6e0;--r:#d93030}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Malgun Gothic","Noto Sans KR",sans-serif}
-.app{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;padding:14px;min-height:100vh}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
-h2{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600}
-.view{position:relative;background:#000;border-radius:10px;aspect-ratio:16/10;overflow:hidden;display:flex;align-items:center;justify-content:center}
-.view video,.view img{width:100%;height:100%;object-fit:contain;display:none}
-.view .ph{color:var(--muted);font-size:14px}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-button,select,input{font:inherit;color:var(--text);background:#232c38;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
-button{cursor:pointer}button.pri{background:#2563eb;border-color:#2563eb}
-input{flex:1;min-width:110px}
-.status{margin-top:2px;font-size:12px;color:var(--muted);min-height:16px}
-.plate{font-size:18px;font-weight:700;letter-spacing:2px;margin-top:4px}
-.ovals{display:flex;flex-direction:row;gap:12px;padding:10px 12px;margin-right:116px;grid-column:1/-1;grid-row:2}
-.oval{flex:1;border-radius:999px;padding:12px 6px;text-align:center;font-size:18px;font-weight:700;color:#fff;
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,"Malgun Gothic","Noto Sans KR",sans-serif}
+.app{display:flex;flex-direction:column;gap:8px;height:100vh;height:100dvh;
+padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}
+.top{display:flex;flex-direction:column;flex:1;min-height:0;padding:8px}
+.view{position:relative;background:#000;border-radius:10px;overflow:hidden;flex:1;min-height:200px;display:flex;align-items:center;justify-content:center}
+.view video,.view img{position:absolute;inset:0;width:100%;height:100%;display:none}
+.view video{object-fit:cover}.view img{object-fit:contain}
+.view .ph{color:var(--muted);font-size:14px;padding:0 16px;text-align:center}
+.guide{position:absolute;left:6%;width:88%;top:30%;height:40%;border:2px dashed rgba(255,255,255,.55);border-radius:10px;display:none;pointer-events:none}
+.guide.on{display:block}
+.guide.hit{border-color:#7dff4d;border-style:solid}
+.live{position:absolute;top:8px;left:8px;font-size:12px;background:rgba(0,0,0,.55);padding:4px 8px;border-radius:999px;display:none}
+.live.on{display:block}
+.live i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4040;margin-right:6px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+.zoom{position:absolute;right:8px;left:8px;bottom:8px;display:none;align-items:center;gap:8px;font-size:12px;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:999px}
+.zoom.on{display:flex}.zoom input{flex:1;padding:0;min-width:0}
+.plate{font-size:28px;font-weight:800;letter-spacing:3px;text-align:center;margin-top:8px}
+.status{font-size:12px;color:var(--muted);min-height:16px;text-align:center;margin-top:2px}
+.row{display:flex;gap:8px;margin-top:8px}
+button,select,input{font:inherit;color:var(--text);background:#232c38;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+button{cursor:pointer;flex:1;white-space:nowrap}button.pri{background:#2563eb;border-color:#2563eb}
+.row input{flex:2;min-width:0}
+.ovals{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.oval{border-radius:999px;padding:13px 6px;text-align:center;font-size:18px;font-weight:700;color:#fff;
 opacity:.35;transition:opacity .3s,transform .3s,box-shadow .3s;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .oval.y{background:var(--y);--c:#ffcc33}.oval.g{background:var(--g);--c:#7dff4d}
 .oval.b{background:var(--b);--c:#66d4ff}.oval.r{background:var(--r);--c:#ff5a5a}
 .oval.on{opacity:1;transform:scale(1.04);animation:glow 1.2s ease-in-out infinite}
 .oval.on.done{animation:none;box-shadow:none;transform:none}
 @keyframes glow{0%,100%{box-shadow:0 0 12px 2px var(--c),0 0 30px 6px var(--c)}
-50%{box-shadow:0 0 26px 8px var(--c),0 0 70px 18px var(--c)}}
-.list{max-height:190px;overflow:auto;margin-top:8px;font-size:13px}
-.item{display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
-.item span.t{font-weight:700}.item button{padding:2px 8px;font-size:12px}
-.right{display:contents}
-.app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:10px;padding:10px;min-height:0;height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
-.app>.panel:first-child{display:flex;flex-direction:column;min-height:0;padding:8px}
-.app>.panel:first-child h2{display:none}
-.app>.panel:first-child button,.app>.panel:first-child input{padding:6px 10px;font-size:13px}
-.app>.panel:first-child .row{margin-top:6px}
-.view{aspect-ratio:auto;flex:1;min-height:0}
-#btnReg{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:20;background:#2563eb;border-color:#2563eb;padding:16px 16px;font-weight:700;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
-.regpanel{display:none;position:fixed;z-index:31;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.7)}
+50%{box-shadow:0 0 26px 8px var(--c),0 0 60px 14px var(--c)}}
+.bottom{padding:8px}.bottom .row{margin-top:0}.bottom .row+.row{margin-top:8px}
+.list{max-height:40vh;overflow:auto;margin-top:8px;font-size:13px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+.item span.t{font-weight:700}.item button{flex:0;padding:4px 10px;font-size:12px}
+.regpanel{display:none;position:fixed;z-index:31;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.7)}
 .regpanel.open{display:block}
+.regpanel .row{flex-wrap:wrap}.regpanel input,.regpanel select{flex:1 1 100%}
 #backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30}
 #backdrop.open{display:block}
-.rh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.rh h2{margin:0;font-size:16px;color:var(--text)}
-@media (max-width:640px) and (orientation:portrait){.app{grid-template-columns:1fr}.right .panel:last-child{grid-column:1;grid-row:auto}.ovals{grid-row:auto;flex-wrap:wrap;margin-right:0}.app{height:auto;padding-bottom:84px}.view{min-height:220px}.oval{flex:1 1 40%}}
+.rh{display:flex;justify-content:space-between;align-items:center}.rh h2{margin:0;font-size:16px}.rh button{flex:0}
 </style>
 </head>
 <body>
 <div class="app">
-  <div class="panel">
-    <h2>차량 영상</h2>
+  <div class="panel top">
     <div class="view" id="view">
       <video id="video" playsinline muted></video>
       <img id="img" alt="차량 이미지">
-      <span class="ph" id="ph">카메라를 켜거나 이미지를 불러오세요</span>
-    </div>
-    <div class="row">
-      <button id="btnCam" class="pri">카메라 켜기</button>
-      <button id="btnScan">번호 인식(OCR)</button>
-      <button id="btnShot">사진 촬영</button>
-      <input type="file" id="shot" accept="image/*" capture="environment" hidden>
-      <button id="btnFile">이미지 불러오기</button>
-      <input type="file" id="file" accept="image/*" hidden>
+      <span class="ph" id="ph">카메라를 켜는 중...</span>
+      <div class="guide" id="guide"></div>
+      <div class="live" id="live"><i></i>실시간 인식 중</div>
+      <div class="zoom" id="zoomBox">줌<input type="range" id="zoom" min="1" max="1" step="0.1" value="1"></div>
     </div>
     <div class="plate" id="plate">-</div>
     <div class="status" id="status">대기 중</div>
+  </div>
+
+  <div class="panel ovals">
+    <div class="oval y" data-k="unreg">미등록차량</div>
+    <div class="oval g" data-k="reg">등록차량</div>
+    <div class="oval b" data-k="exec">임원차량</div>
+    <div class="oval r" data-k="ban">출입불가차량</div>
+  </div>
+
+  <div class="panel bottom">
     <div class="row">
       <input id="manual" placeholder="번호 직접 조회 (예: 12가3456)">
       <button id="btnCheck">조회</button>
     </div>
-  </div>
-
-  <div class="right">
-    <div class="panel ovals">
-      <div class="oval y" data-k="unreg">미등록차량</div>
-      <div class="oval g" data-k="reg">등록차량</div>
-      <div class="oval b" data-k="exec">임원차량</div>
-      <div class="oval r" data-k="ban">출입불가차량</div>
+    <div class="row">
+      <button id="btnCam">카메라</button>
+      <button id="btnShot">사진 촬영</button>
+      <button id="btnFile">불러오기</button>
+      <button id="btnReg" class="pri">차량등록</button>
     </div>
-    <div class="panel regpanel" id="regpanel">
-      <div class="rh"><h2>차량 등록</h2><button id="btnClose">닫기</button></div>
-      <div class="row" style="margin-top:0">
-        <input id="inNum" placeholder="차량 번호">
-        <input id="inInfo" placeholder="차량 정보 (소유자, 차종 등)">
-        <select id="inType">
-          <option value="reg">등록차량</option>
-          <option value="exec">임원차량</option>
-          <option value="ban">출입불가차량</option>
-        </select>
-        <button id="btnAdd" class="pri">추가</button>
-      </div>
-      <div class="status" id="regMsg"></div>
-      <div class="list" id="list"></div>
-    </div>
+    <input type="file" id="shot" accept="image/*" capture="environment" hidden>
+    <input type="file" id="file" accept="image/*" hidden>
   </div>
 </div>
 
-<button id="btnReg">차량등록</button>
+<div class="panel regpanel" id="regpanel">
+  <div class="rh"><h2>차량 등록</h2><button id="btnClose">닫기</button></div>
+  <div class="row">
+    <input id="inNum" placeholder="차량 번호">
+    <input id="inInfo" placeholder="차량 정보 (소유자, 차종 등)">
+    <select id="inType">
+      <option value="reg">등록차량</option>
+      <option value="exec">임원차량</option>
+      <option value="ban">출입불가차량</option>
+    </select>
+    <button id="btnAdd" class="pri">추가</button>
+  </div>
+  <div class="status" id="regMsg"></div>
+  <div class="list" id="list"></div>
+</div>
 <div id="backdrop"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+const NATIVE=!!(window.Android&&Android.recognize);
 const NAMES={reg:"등록차량",exec:"임원차량",ban:"출입불가차량",unreg:"미등록차량"};
 let cars=[];
 try{cars=JSON.parse(localStorage.getItem("cars")||"[]")}catch(e){}
 if(!cars.length)cars=[{num:"12가3456",info:"홍길동 / 소나타",type:"reg"},{num:"34나5678",info:"김대표 / 제네시스",type:"exec"},{num:"56다7890",info:"출입 제한 차량",type:"ban"}];
 const save=()=>{try{localStorage.setItem("cars",JSON.stringify(cars))}catch(e){}};
-const norm=s=>(s||"").replace(/[\s\-]/g,"");
+const norm=s=>(s||"").replace(/[\s\-·.]/g,"");
 function setStatus(t){$("status").textContent=t}
 
 function render(){
@@ -154,16 +159,154 @@ function announce(k){
     }
   }catch(e){}
 }
+// 지역명이 붙은 구형 번호판(서울12가3456)도 뒷부분이 같으면 같은 차로 봄
+function findCar(n){
+  return cars.find(c=>{const m=norm(c.num);return m===n||(n.length>=7&&m.length>=7&&(m.endsWith(n)||n.endsWith(m)))});
+}
 function check(num){
   const n=norm(num);
   if(!n){setStatus("차량 번호가 없습니다");return}
   $("plate").textContent=num;
-  const f=cars.find(c=>norm(c.num)===n);
+  const f=findCar(n);
   const k=f?f.type:"unreg";
   light(k);announce(k);
   setStatus(f?("조회 결과: "+NAMES[k]+" · "+(f.info||"정보 없음")):"조회 결과: 미등록차량");
 }
 
+// ---------- 번호판 문자열 추출/보정 ----------
+// 영문으로 잘못 읽힌 숫자를 숫자로 되돌림
+const FIX={O:"0",o:"0",D:"0",Q:"0",U:"0",I:"1",l:"1",i:"1",L:"1",J:"1",Z:"2",z:"2",S:"5",s:"5",B:"8",G:"6",b:"6",T:"7",A:"4",g:"9",q:"9"};
+// 번호판에 실제로 쓰이는 한글
+const HG="가나다라마거너더러머버서어저고노도로모보소오조구누두루무부수우주아바사자배하허호";
+function fixLine(s){return s.replace(/[A-Za-z|!]/g,c=>c==="|"||c==="!"?"1":(FIX[c]||"")).replace(/[^0-9가-힣]/g,"")}
+function extractPlate(raw){
+  const lines=(raw||"").split(/\n/).map(fixLine).filter(Boolean);
+  const cands=[...lines];
+  for(let i=0;i<lines.length-1;i++)cands.push(lines[i]+lines[i+1]); // 두 줄 번호판
+  cands.push(lines.join(""));
+  for(const c of cands){
+    const re=/(\d{2,3})([가-힣])(\d{4})/g;let m;
+    while((m=re.exec(c))){if(HG.includes(m[2]))return m[1]+m[2]+m[3]}
+  }
+  return null;
+}
+
+// ---------- OCR 엔진 ----------
+let ocrResolve=null;
+window.onNativeOcr=t=>{const r=ocrResolve;ocrResolve=null;if(r)r(t||"")};
+function ocr(canvas){
+  if(NATIVE){
+    return new Promise(res=>{
+      ocrResolve=res;
+      setTimeout(()=>{if(ocrResolve===res){ocrResolve=null;res("")}},6000);
+      Android.recognize(canvas.toDataURL("image/jpeg",0.92).split(",")[1]);
+    });
+  }
+  if(window.Tesseract)return Tesseract.recognize(canvas,"kor").then(r=>r.data.text).catch(()=>"");
+  return Promise.resolve("");
+}
+// 영역 잘라서 OCR에 알맞은 크기로 맞춤 (번호판 글자가 크게 보이도록)
+function cropCanvas(src,sx,sy,sw,sh,target){
+  const k=Math.max(1,Math.min(2.2,target/sw));
+  const k2=Math.min(k,target*1.6/Math.max(sw,sh));
+  const c=document.createElement("canvas");
+  c.width=Math.round(sw*k2);c.height=Math.round(sh*k2);
+  const x=c.getContext("2d");x.imageSmoothingQuality="high";
+  x.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);
+  return c;
+}
+// 화면의 가이드 박스에 해당하는 영상 영역 계산 (object-fit:cover 보정)
+function guideRect(v){
+  const view=$("view"),W=view.clientWidth,H=view.clientHeight,vw=v.videoWidth,vh=v.videoHeight;
+  const s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;
+  const g=$("guide"),gx=g.offsetLeft,gy=g.offsetTop,gw=g.offsetWidth,gh=g.offsetHeight;
+  let x=(gx-ox)/s,y=(gy-oy)/s,w=gw/s,h=gh/s;
+  x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);
+  return [x,y,w,h];
+}
+
+// ---------- 카메라 ----------
+let stream=null,track=null,picking=false;
+function stopCam(){try{if(stream)stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;track=null;$("live").classList.remove("on");$("zoomBox").classList.remove("on")}
+function pick(id){picking=true;stopCam();$(id).value="";$(id).click()}
+window.onPickCancel=()=>{picking=false;if($("img").style.display!=="block")startCam()};
+async function startCam(){
+  picking=false;stopCam();
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"environment",width:{ideal:1920},height:{ideal:1080}}});
+    const v=$("video");v.srcObject=stream;await v.play();
+    track=stream.getVideoTracks()[0];
+    try{await track.applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
+    try{
+      const cap=track.getCapabilities?track.getCapabilities():{};
+      if(cap.zoom&&cap.zoom.max>cap.zoom.min){
+        const z=$("zoom");z.min=cap.zoom.min;z.max=Math.min(cap.zoom.max,8);z.step=cap.zoom.step||0.1;
+        z.value=(track.getSettings().zoom)||cap.zoom.min;$("zoomBox").classList.add("on");
+      }
+    }catch(e){}
+    v.style.display="block";$("img").style.display="none";$("ph").style.display="none";
+    $("guide").classList.add("on");$("live").classList.add("on");
+    setStatus("번호판을 점선 상자 안에 맞춰 주세요");
+  }catch(e){setStatus("실시간 카메라를 쓸 수 없습니다. '사진 촬영' 버튼을 사용하세요.")}
+}
+$("zoom").oninput=e=>{try{track&&track.applyConstraints({advanced:[{zoom:+e.target.value}]})}catch(err){}};
+$("btnCam").onclick=startCam;
+
+// ---------- 상시 인식 루프 ----------
+const hist=[];               // 최근 프레임 인식 결과
+let lastPlate="",lastSeen=0,busy=false;
+const VOTE_N=5,VOTE_MIN=2,REPEAT_GAP=8000;
+function camLive(){const v=$("video");return stream&&stream.active&&v.style.display==="block"&&v.videoWidth>0}
+async function tick(){
+  if(busy||document.hidden||picking||!camLive()||$("regpanel").classList.contains("open"))return;
+  busy=true;
+  try{
+    const v=$("video"),[x,y,w,h]=guideRect(v);
+    const t=await ocr(cropCanvas(v,x,y,w,h,1400));
+    const p=extractPlate(t);
+    hist.push(p);if(hist.length>VOTE_N)hist.shift();
+    $("guide").classList.toggle("hit",!!p);
+    if(p){
+      const cnt=hist.filter(q=>q===p).length;
+      if(cnt>=VOTE_MIN){
+        const now=Date.now();
+        if(p!==lastPlate||now-lastSeen>REPEAT_GAP){lastPlate=p;$("manual").value=p;check(p)}
+        lastSeen=now;
+      }
+    }
+  }catch(e){}
+  busy=false;
+}
+setInterval(tick,NATIVE?250:1500);
+
+// ---------- 사진 / 이미지 ----------
+$("btnFile").onclick=()=>pick("file");
+$("btnShot").onclick=()=>pick("shot");
+$("shot").onchange=e=>$("file").onchange(e);
+$("file").onchange=e=>{
+  picking=false;
+  const f=e.target.files[0];if(!f){window.onPickCancel();return}
+  const img=$("img");
+  img.onload=()=>scanStill(img);
+  img.src=URL.createObjectURL(f);
+  img.style.display="block";$("video").style.display="none";$("ph").style.display="none";
+  $("guide").classList.remove("on");
+  setStatus("번호판 인식 중...");
+};
+// 사진은 전체 → 가운데 → 아래쪽 순서로 찾아봄
+async function scanStill(img){
+  const W=img.naturalWidth,H=img.naturalHeight;
+  const tries=[[0,0,W,H,2000],[W*.1,H*.25,W*.8,H*.5,1400],[W*.1,H*.45,W*.8,H*.45,1400]];
+  for(const [x,y,w,h,t] of tries){
+    const p=extractPlate(await ocr(cropCanvas(img,x,y,w,h,t)));
+    if(p){lastPlate=p;lastSeen=Date.now();$("manual").value=p;check(p);return}
+  }
+  setStatus("번호판을 찾지 못했습니다. 더 가까이서 다시 찍거나 직접 입력하세요.");
+}
+
+// ---------- 조회 / 등록 ----------
+$("btnCheck").onclick=()=>check($("manual").value);
+$("manual").addEventListener("keydown",e=>{if(e.key==="Enter")check($("manual").value)});
 $("btnAdd").onclick=()=>{
   const num=$("inNum").value.trim();
   if(!num){$("regMsg").textContent="차량 번호를 입력하세요";return}
@@ -171,68 +314,6 @@ $("btnAdd").onclick=()=>{
   const car={num,info:$("inInfo").value.trim(),type:$("inType").value};
   if(i>=0)cars[i]=car;else cars.push(car);
   save();render();$("inNum").value="";$("inInfo").value="";$("regMsg").textContent="차량이 저장되었습니다";
-};
-$("btnCheck").onclick=()=>check($("manual").value);
-$("manual").addEventListener("keydown",e=>{if(e.key==="Enter")check($("manual").value)});
-
-let stream=null;
-let picking=false;
-function stopCam(){try{if(stream)stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null}
-function pick(id){picking=true;stopCam();$(id).value="";$(id).click()}
-window.onPickCancel=()=>{picking=false;if($("img").style.display!=="block")$("btnCam").onclick()};
-$("btnCam").onclick=async()=>{
-  picking=false;stopCam();
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
-    const v=$("video");v.srcObject=stream;await v.play();
-    v.style.display="block";$("img").style.display="none";$("ph").style.display="none";
-    setStatus("카메라 작동 중");
-  }catch(e){setStatus("이 화면에서는 실시간 카메라가 차단되었습니다. '사진 촬영' 버튼을 사용하세요.")}
-};
-$("btnFile").onclick=()=>pick("file");
-$("btnShot").onclick=()=>pick("shot");
-$("shot").onchange=e=>$("file").onchange(e);
-$("file").onchange=e=>{
-  picking=false;
-  const f=e.target.files[0];if(!f){window.onPickCancel();return}
-  const img=$("img");img.src=URL.createObjectURL(f);
-  img.style.display="block";$("video").style.display="none";$("ph").style.display="none";
-  setStatus("이미지를 불러왔습니다. 번호 인식을 누르세요.");
-};
-
-function frame(){
-  const c=document.createElement("canvas");
-  const v=$("video"),im=$("img");
-  if(v.style.display==="block"&&v.videoWidth){c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0)}
-  else if(im.style.display==="block"&&im.naturalWidth){c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0)}
-  else return null;
-  return c;
-}
-$("btnScan").onclick=async()=>{
-  const c=frame();
-  if(!c){setStatus("먼저 카메라를 켜거나 이미지를 불러오세요");return}
-  if(window.Android&&Android.recognize){
-    setStatus("번호판 인식 중...");
-    const s=document.createElement("canvas"),k=Math.min(1,1280/Math.max(c.width,c.height));
-    s.width=Math.round(c.width*k);s.height=Math.round(c.height*k);
-    s.getContext("2d").drawImage(c,0,0,s.width,s.height);
-    Android.recognize(s.toDataURL("image/jpeg",0.9).split(",")[1]);
-    return;
-  }
-  if(!window.Tesseract){setStatus("OCR 엔진을 불러오지 못했습니다. 번호를 직접 조회해 주세요.");return}
-  setStatus("번호판 인식 중...");
-  try{
-    const r=await Tesseract.recognize(c,"kor+eng");
-    const t=norm(r.data.text);
-    const m=t.match(/\d{2,3}[가-힣]\d{4}/);
-    if(m){$("manual").value=m[0];check(m[0])}
-    else{setStatus("번호판을 찾지 못했습니다. 더 가까이서 다시 시도하거나 직접 입력하세요.")}
-  }catch(e){setStatus("OCR 실행 실패(네트워크 제한 가능). 번호를 직접 조회해 주세요.")}
-};
-window.onNativeOcr=t=>{
-  const m=norm(t).match(/\d{2,3}[가-힣]\d{4}/);
-  if(m){$("manual").value=m[0];check(m[0])}
-  else setStatus("번호판을 찾지 못했습니다. 더 가까이서 다시 시도하거나 직접 입력하세요.");
 };
 function openReg(o){
   ["regpanel","backdrop"].forEach(id=>$(id).classList.toggle("open",o));
@@ -242,8 +323,12 @@ $("btnReg").onclick=()=>openReg(true);
 $("btnClose").onclick=()=>openReg(false);
 $("backdrop").onclick=()=>openReg(false);
 render();
-window.addEventListener("load",()=>$("btnCam").onclick());
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!picking&&$("img").style.display!=="block"&&(!stream||!stream.active))$("btnCam").onclick()});
+window.addEventListener("load",startCam);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!picking&&$("img").style.display!=="block"&&(!stream||!stream.active))startCam()});
+</script>
+<script>
+// 브라우저에서 열었을 때만 Tesseract 사용 (앱에서는 기기 내장 ML Kit 사용)
+if(!(window.Android&&Android.recognize)){const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js";document.head.appendChild(s)}
 </script>
 </body>
 </html>
