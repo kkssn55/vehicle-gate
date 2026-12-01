@@ -24,8 +24,10 @@ padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-
 .live.on{display:block}
 .live i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff4040;margin-right:6px;animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.25}}
-.zoom{position:absolute;right:8px;left:8px;bottom:8px;display:none;align-items:center;gap:8px;font-size:12px;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:999px}
-.zoom.on{display:flex}.zoom input{flex:1;padding:0;min-width:0}
+.view video{transform-origin:50% 50%;transition:transform .2s}
+#btnZoom{position:absolute;right:10px;bottom:10px;z-index:5;flex:none;width:64px;height:64px;padding:0;border-radius:50%;
+background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.75);font-size:17px;font-weight:800;display:none}
+#btnZoom.on{display:block}#btnZoom.z2{border-color:#facc15;color:#facc15}#btnZoom.z5{border-color:#ff7a45;color:#ff7a45}
 .plate{font-size:28px;font-weight:800;letter-spacing:3px;text-align:center;margin-top:8px}
 .status{font-size:12px;color:var(--muted);min-height:16px;text-align:center;margin-top:2px}
 .row{display:flex;gap:8px;margin-top:8px}
@@ -62,7 +64,7 @@ opacity:.35;transition:opacity .3s,transform .3s,box-shadow .3s;text-shadow:0 1p
       <span class="ph" id="ph">카메라를 켜는 중...</span>
       <div class="guide" id="guide"></div>
       <div class="live" id="live"><i></i>실시간 인식 중</div>
-      <div class="zoom" id="zoomBox">줌<input type="range" id="zoom" min="1" max="1" step="0.1" value="1"></div>
+      <button id="btnZoom">1.0X</button>
     </div>
     <div class="plate" id="plate">-</div>
     <div class="status" id="status">대기 중</div>
@@ -207,7 +209,7 @@ function ocr(canvas){
 }
 // 영역 잘라서 OCR에 알맞은 크기로 맞춤 (번호판 글자가 크게 보이도록)
 function cropCanvas(src,sx,sy,sw,sh,target){
-  const k=Math.max(1,Math.min(2.2,target/sw));
+  const k=Math.max(1,Math.min(4,target/sw));
   const k2=Math.min(k,target*1.6/Math.max(sw,sh));
   const c=document.createElement("canvas");
   c.width=Math.round(sw*k2);c.height=Math.round(sh*k2);
@@ -218,7 +220,7 @@ function cropCanvas(src,sx,sy,sw,sh,target){
 // 화면의 가이드 박스에 해당하는 영상 영역 계산 (object-fit:cover 보정)
 function guideRect(v){
   const view=$("view"),W=view.clientWidth,H=view.clientHeight,vw=v.videoWidth,vh=v.videoHeight;
-  const s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2;
+  const s=Math.max(W/vw,H/vh)*digiZoom,ox=(W-vw*s)/2,oy=(H-vh*s)/2;
   const g=$("guide"),gx=g.offsetLeft,gy=g.offsetTop,gw=g.offsetWidth,gh=g.offsetHeight;
   let x=(gx-ox)/s,y=(gy-oy)/s,w=gw/s,h=gh/s;
   x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);
@@ -227,7 +229,7 @@ function guideRect(v){
 
 // ---------- 카메라 ----------
 let stream=null,track=null,picking=false;
-function stopCam(){try{if(stream)stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;track=null;$("live").classList.remove("on");$("zoomBox").classList.remove("on")}
+function stopCam(){try{if(stream)stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;track=null;$("live").classList.remove("on");$("btnZoom").classList.remove("on")}
 function pick(id){picking=true;stopCam();$(id).value="";$(id).click()}
 window.onPickCancel=()=>{picking=false;if($("img").style.display!=="block")startCam()};
 async function startCam(){
@@ -237,19 +239,34 @@ async function startCam(){
     const v=$("video");v.srcObject=stream;await v.play();
     track=stream.getVideoTracks()[0];
     try{await track.applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
-    try{
-      const cap=track.getCapabilities?track.getCapabilities():{};
-      if(cap.zoom&&cap.zoom.max>cap.zoom.min){
-        const z=$("zoom");z.min=cap.zoom.min;z.max=Math.min(cap.zoom.max,8);z.step=cap.zoom.step||0.1;
-        z.value=(track.getSettings().zoom)||cap.zoom.min;$("zoomBox").classList.add("on");
-      }
-    }catch(e){}
+    await applyZoom();
+    $("btnZoom").classList.add("on");
     v.style.display="block";$("img").style.display="none";$("ph").style.display="none";
     $("guide").classList.add("on");$("live").classList.add("on");
     setStatus("번호판을 점선 상자 안에 맞춰 주세요");
   }catch(e){setStatus("실시간 카메라를 쓸 수 없습니다. '사진 촬영' 버튼을 사용하세요.")}
 }
-$("zoom").oninput=e=>{try{track&&track.applyConstraints({advanced:[{zoom:+e.target.value}]})}catch(err){}};
+// ---------- 배율 버튼: 1.0X → 2.0X → 5.0X → 1.0X ----------
+// 카메라가 지원하는 만큼은 광학/센서 줌, 모자라는 만큼은 화면 확대(디지털 줌)로 맞춤
+const ZOOMS=[1,2,5];
+let zoomIdx=0,digiZoom=1;
+async function applyZoom(){
+  const want=ZOOMS[zoomIdx];
+  let hw=1;
+  try{
+    const cap=track&&track.getCapabilities?track.getCapabilities():{};
+    if(cap.zoom&&cap.zoom.max>cap.zoom.min){
+      hw=Math.max(cap.zoom.min,Math.min(cap.zoom.max,want));
+      await track.applyConstraints({advanced:[{zoom:hw}]});
+      const got=track.getSettings().zoom;if(got)hw=got;
+    }
+  }catch(e){hw=1}
+  digiZoom=Math.max(1,want/Math.max(hw,1));
+  $("video").style.transform=digiZoom>1?"scale("+digiZoom+")":"";
+  const b=$("btnZoom");b.textContent=want.toFixed(1)+"X";
+  b.classList.toggle("z2",want===2);b.classList.toggle("z5",want===5);
+}
+$("btnZoom").onclick=()=>{zoomIdx=(zoomIdx+1)%ZOOMS.length;hist.length=0;applyZoom()};
 $("btnCam").onclick=startCam;
 
 // ---------- 상시 인식 루프 ----------
